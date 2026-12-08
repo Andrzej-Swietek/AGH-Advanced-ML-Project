@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ragvsft"
+version = "0.1.0"
+description = "Book trivia benchmark comparing a bare LLM, RAG and fine-tuning"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+gpu = [
+    "torch",
+    "transformers",
+    "accelerate",
+    "bitsandbytes",
+    "peft",
+    "sentence-transformers",
+    "numpy",
+]
+dev = ["pytest", "mypy", "numpy"]
+
+[project.scripts]
+ragvsft = "ragvsft.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = ["torch.*", "transformers.*", "peft.*", "sentence_transformers.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
