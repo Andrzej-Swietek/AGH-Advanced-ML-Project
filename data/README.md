@@ -4,63 +4,63 @@
 
 | Book | Source | Licence |
 |---|---|---|
-| J.R.R. Tolkien, *The Lord of the Rings* | `The Lord of the Rings.txt` in the repo root (from the previous group) | copyrighted, do not redistribute |
-| Bolesław Prus, *Lalka* (vol. I and II) | wolnelektury.pl TXT | public domain |
-| Adam Mickiewicz, *Pan Tadeusz* | wolnelektury.pl TXT | public domain |
+| J.R.R. Tolkien, *The Lord of the Rings* | the previous group's repository | copyrighted, do not redistribute |
+| Bolesław Prus, *Lalka* (vol. I and II) | wolnelektury.pl | public domain |
+| Adam Mickiewicz, *Pan Tadeusz* | wolnelektury.pl | public domain |
 
-- `raw/`: files exactly as downloaded.
-- `clean/`: one file per book with the Wolne Lektury header and footer removed and lines longer than 400 characters wrapped. This is the corpus for RAG and for fine-tuning on raw text.
-- `parts/`: each book split at paragraph boundaries (8 parts for *Lalka*, 4 for *Pan Tadeusz*). These are the units used for question generation.
+- `raw/`: files as downloaded.
+- `clean/`: one text per book, Wolne Lektury header and footer removed, long lines wrapped. Corpus for RAG and fine-tuning.
+- `parts/`: each book split at paragraph boundaries, the unit for question generation.
 
-Regenerate with `python scripts/prepare_books.py data/books`.
+Rebuild with `ragvsft prepare-books`.
 
 ## Questions (`qa/`)
 
-- `raw/<book>_partNN.jsonl`: generated output, one file per part.
-- `<book>.jsonl`: validated and merged questions, built with `python scripts/build_qa.py data`.
+- `raw/<book>_partNN.jsonl`, `raw/<book>_partNN_r2.jsonl`: generated questions, two rounds per part; round 2 asks about facts that round 1 skipped.
+- `<book>.jsonl`: validated and merged questions (`ragvsft build-qa`).
 - `rejected.jsonl`: records dropped by validation.
+- `source/lotr_trivia.csv`: the previous group's LOTR questions, converted to `lotr.jsonl` with `ragvsft convert-lotr`.
 
-Generation: Claude Sonnet 5.5 (`claude-sonnet-5-5`), one agent per part. The agent read the whole part and wrote trivia pairs spread evenly across it. Each record carries a verbatim `evidence` quote.
+Questions for *Lalka* and *Pan Tadeusz* were generated with an LLM (Claude Sonnet 5.5), one book part at a time, and each record carries a verbatim `evidence` quote. A record is kept only when:
 
-Validation (`scripts/build_qa.py`) keeps a record only when:
-- all required fields are present,
-- the answer has at most 8 words,
+- all fields are present and the answer has at most 8 words,
 - the paraphrase differs from the question,
-- the evidence quote occurs in the source part (whitespace, quotes, dashes and case are normalised before matching),
-- the question is not a duplicate.
+- the evidence quote occurs in the source part (quotes, dashes, whitespace and case normalised),
+- neither the question nor the fact (answer plus evidence) is a duplicate.
 
-### Record fields
+The test split is a fixed sample of round-1 questions, stratified by part (seed 42); round 2 only adds training questions. Test questions are asked in their `paraphrase` wording, so a fine-tuned model has seen the fact but not the test sentence.
+
+The 169 LOTR questions are human-written and all belong to the test split. 63 of them are about the films or Tolkien's writing and cannot be answered from the book; they have `in_book: false` and are skipped by default.
+
+### Fields
 
 | Field | Meaning |
 |---|---|
-| `id` | `<book>-NNNN` |
+| `id` | `<book>-pNN-rK-NNN` (part, round, index); LOTR: `lotr-NNNN` |
 | `book`, `part` | where the fact comes from |
-| `question` | trivia question in Polish, used for fine-tuning on question-answer pairs |
-| `paraphrase` | the same fact reworded; ask this for the `test` split |
+| `question` | trivia question, used for fine-tuning on question-answer pairs |
+| `paraphrase` | the same fact reworded; asked for the test split |
 | `answer`, `aliases` | reference answer and other accepted forms |
 | `evidence` | verbatim quote from the book that supports the answer |
 | `category` | `postać`, `miejsce`, `przedmiot`, `liczba`, `czas`, `relacja`, `wydarzenie`, `cytat` or `inne` |
-| `split` | `train` or `test`; the test split is stratified by part, seed 42 |
-
-LOTR questions (`qa/lotr.jsonl`) are the previous group's 169 human-written questions, converted with `python scripts/convert_lotr.py lotr_trivia.csv data/qa/lotr.jsonl`. They are all in the test split, have no paraphrase or evidence, and parenthesised alternatives became aliases. 63 of them (films, Tolkien's writing) cannot be answered from the book text; they have `in_book: false` and are skipped by default.
+| `split` | `train` or `test` |
+| `in_book` | `false` for LOTR questions that the book text cannot answer |
 
 ### Counts
 
 | Book | Total | Train | Test (asked) |
 |---|---|---|---|
-| lotr | 169 | 0 | 106 (`in_book`) |
-| lalka | 560 | 416 | 144 |
-| pan-tadeusz | 540 | 392 | 148 |
+| lotr | 169 | 0 | 106 |
+| lalka | 1120 | 976 | 144 |
+| pan-tadeusz | 1080 | 932 | 148 |
 
-LOTR has no training pairs yet. Generate them from the book text the same way as for the other books before fine-tuning.
+LOTR has no training questions yet. The answers have not been reviewed by a human; review the test split before reporting results.
 
-## Scoring (`scripts/common.py`)
+## Scoring (`ragvsft.scoring`)
 
-Every metric takes the best match over `answer` and `aliases`:
+Each metric takes the best match over `answer` and `aliases`.
 
-- `exact`: normalised strings are equal (case, punctuation and a leading English article are ignored).
-- `contains`: one string contains the other. This is the previous group's metric, kept for comparison.
-- `lenient`: every content word of the gold answer appears in the prediction, allowing Polish inflection endings ("Izabelinem" matches "Izabelin"). This is the main metric.
+- `exact`: normalised strings are equal (case, punctuation and a leading English article ignored).
+- `contains`: one string contains the other; the previous group's metric, kept for comparison.
+- `lenient`: every content word of the gold answer appears in the prediction, Polish inflection allowed ("Izabelinem" matches "Izabelin"). Main metric.
 - `f1`: SQuAD-style token F1 on stems.
-
-The answers have not been checked by a human yet. Review the test split by hand before reporting results.

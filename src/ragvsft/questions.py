@@ -27,7 +27,6 @@ class Question:
 
     @property
     def golds(self) -> tuple[str, ...]:
-        """All accepted answers."""
         return (self.answer, *self.aliases)
 
     def wording(self) -> str:

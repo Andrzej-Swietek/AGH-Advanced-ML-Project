@@ -105,7 +105,6 @@ class EvaluationRun:
     parameters: Mapping[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, MetricSummary]:
-        """Metrics per book and over all books."""
         scores_by_book: dict[str, list[Scores]] = defaultdict(list)
         for answer in self.answers:
             scores_by_book[answer.question.book].append(answer.scores)

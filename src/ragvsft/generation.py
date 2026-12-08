@@ -1,7 +1,4 @@
-"""Hugging Face model wrapper: loading (optionally quantised or with a LoRA adapter) and batched greedy generation.
-
-Needs the `gpu` extra.
-"""
+"""Hugging Face model loading and batched greedy generation (needs the `gpu` extra)."""
 from __future__ import annotations
 
 import gc

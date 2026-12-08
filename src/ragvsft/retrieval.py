@@ -1,8 +1,4 @@
-"""Word-window chunking and an in-memory dense passage index (needs the `gpu` extra for embeddings).
-
-Defaults reproduce the previous group: 25-word chunks with 5-word overlap, BGE embeddings, top 3 passages.
-Polish books use the multilingual BGE-M3, because bge-base-en is English-only.
-"""
+"""Word-window chunking and an in-memory embedding index (needs the `gpu` extra)."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -29,12 +25,14 @@ class EmbeddingModel:
 def default_embedding_models() -> dict[Language, EmbeddingModel]:
     return {
         "en": EmbeddingModel("BAAI/bge-base-en-v1.5", BGE_QUERY_INSTRUCTION),
-        "pl": EmbeddingModel("BAAI/bge-m3"),
+        "pl": EmbeddingModel("BAAI/bge-m3"),  # bge-base-en is English-only
     }
 
 
 @dataclass(frozen=True, slots=True)
 class RetrievalConfig:
+    """Defaults reproduce the previous group's setup."""
+
     chunk_words: int = 25
     chunk_overlap: int = 5
     top_k: int = 3

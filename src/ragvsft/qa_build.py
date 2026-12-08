@@ -1,9 +1,4 @@
-"""Validation and merging of LLM-generated question-answer pairs.
-
-Raw files are data/qa/raw/<book>_partNN.jsonl (round 1) and <book>_partNN_rK.jsonl (follow-up rounds).
-A record is kept when its evidence quote occurs in the source part, it is not a duplicate and its fields are sane.
-The test split is a fixed per-part sample of round-1 records; later rounds only add training questions.
-"""
+"""Validation and merging of generated question-answer pairs into data/qa/<book>.jsonl."""
 from __future__ import annotations
 
 import json
@@ -95,6 +90,7 @@ def read_raw_records(path: Path) -> tuple[list[dict[str, Any]], int]:
 
 
 def with_test_split(book_questions: list[Question], first_round_ids: set[str], rng: random.Random) -> list[Question]:
+    """Test split: a fixed per-part sample of round-1 questions; later rounds stay in train."""
     first_round_by_part: dict[str | None, list[Question]] = defaultdict(list)
     for question in book_questions:
         if question.id in first_round_ids:
