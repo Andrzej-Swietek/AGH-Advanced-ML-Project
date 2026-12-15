@@ -7,10 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from ragvsft.books import BOOKS, prepare_book
+from ragvsft.comparison import comparison_table, load_result_rows
+from ragvsft.finetune.cli import add_finetune_command
 from ragvsft.lotr import convert
 from ragvsft.prompts import bare_messages, completion_prompt, rag_messages
 from ragvsft.qa_build import build
 from ragvsft.questions import Question, load_benchmark, questions_path, write_questions
+from ragvsft.scoring import METRICS
 
 SETTINGS = ("bare", "rag", "completion")
 
@@ -79,6 +82,22 @@ def evaluate_model(arguments: argparse.Namespace) -> None:
     print(f"saved to {run.save(arguments.output_dir)}")
 
 
+def compare(arguments: argparse.Namespace) -> None:
+    table = comparison_table(load_result_rows(arguments.output_dir), arguments.metric)
+    print(table)
+    if arguments.save is not None:
+        arguments.save.parent.mkdir(parents=True, exist_ok=True)
+        arguments.save.write_text(table + "\n", encoding="utf-8")
+
+
+def add_compare_command(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    comparison = commands.add_parser("compare", help="table of saved results: bare, RAG, fine-tuned, fine-tuned + RAG")
+    comparison.add_argument("--output-dir", type=Path, default=Path("outputs"))
+    comparison.add_argument("--metric", choices=METRICS, default="lenient")
+    comparison.add_argument("--save", type=Path, help="also write the table to this Markdown file")
+    comparison.set_defaults(handler=compare)
+
+
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(prog="ragvsft", description=__doc__)
     root.add_argument("--data-dir", type=Path, default=Path("data"))
@@ -110,6 +129,9 @@ def parser() -> argparse.ArgumentParser:
     evaluation.add_argument("--output-dir", type=Path, default=Path("outputs"))
     evaluation.add_argument("--dry-run", action="store_true", help="show prompts without loading a model")
     evaluation.set_defaults(handler=evaluate_model)
+
+    add_finetune_command(commands)
+    add_compare_command(commands)
     return root
 
 

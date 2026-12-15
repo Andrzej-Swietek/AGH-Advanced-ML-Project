@@ -54,7 +54,7 @@ The 169 LOTR questions are human-written and all belong to the test split. 63 of
 | lalka | 1120 | 976 | 144 |
 | pan-tadeusz | 1080 | 932 | 148 |
 
-LOTR has no training questions yet. The answers have not been reviewed by a human; review the test split before reporting results.
+LOTR has no training questions yet, so LOTR is fine-tuned on the book text only (`ragvsft finetune --data text`). The answers have not been reviewed by a human; review the test split before reporting results.
 
 ## Scoring (`ragvsft.scoring`)
 

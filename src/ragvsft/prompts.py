@@ -1,8 +1,8 @@
-"""Prompts for the bare, RAG and completion (base model) settings."""
+"""Prompts for the bare, RAG and completion (base model) settings, and their rendering with a chat template."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TypedDict
+from typing import Any, Protocol, TypedDict
 
 from ragvsft.books import Book, Language
 
@@ -10,6 +10,12 @@ from ragvsft.books import Book, Language
 class Message(TypedDict):
     role: str
     content: str
+
+
+class ChatTemplate(Protocol):
+    """A Hugging Face processor or tokenizer."""
+
+    def apply_chat_template(self, conversation: list[Message], **options: Any) -> Any: ...
 
 
 BARE_SYSTEM: dict[Language, str] = {
@@ -49,3 +55,19 @@ def rag_messages(book: Book, question: str, passages: Sequence[str]) -> list[Mes
 def completion_prompt(question: str) -> str:
     """Plain prompt for base (non-chat) models, as used by the previous group's adapter evaluation."""
     return COMPLETION_TEMPLATE.format(question=question)
+
+
+def fold_system_prompt(conversation: Sequence[Message]) -> list[Message]:
+    """The conversation without a system turn: the system prompt opens the first remaining turn."""
+    system = " ".join(message["content"] for message in conversation if message["role"] == "system")
+    first, *rest = [message for message in conversation if message["role"] != "system"]
+    return [{"role": first["role"], "content": f"{system}\n\n{first['content']}"}, *rest]
+
+
+def render_chat(template: ChatTemplate, conversation: Sequence[Message], add_generation_prompt: bool = True) -> str:
+    """Chat template text with thinking disabled."""
+    options = {"tokenize": False, "add_generation_prompt": add_generation_prompt, "enable_thinking": False}
+    try:
+        return str(template.apply_chat_template(list(conversation), **options))
+    except Exception:  # jinja raises a TemplateError for templates without a system role (Gemma)
+        return str(template.apply_chat_template(fold_system_prompt(conversation), **options))
