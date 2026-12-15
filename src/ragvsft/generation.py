@@ -10,7 +10,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
 
 from ragvsft.answers import RawAnswer, extract_answer
-from ragvsft.prompts import Message
+from ragvsft.prompts import Message, render_chat
 
 Quantisation = Literal["none", "4bit", "8bit"]
 
@@ -38,12 +38,26 @@ def quantisation_config(quantisation: Quantisation) -> BitsAndBytesConfig | None
     return None
 
 
-def load_model(config: ModelConfig) -> Any:
-    options = {"dtype": "auto", "device_map": "auto", "quantization_config": quantisation_config(config.quantisation)}
+def load_base_model(model_id: str, **options: Any) -> Any:
+    """The checkpoint as a causal LM; training and evaluation share it so that LoRA module names match."""
     try:
-        model = AutoModelForCausalLM.from_pretrained(config.model_id, **options)
+        return AutoModelForCausalLM.from_pretrained(model_id, **options)
     except ValueError:  # multimodal checkpoints such as Qwen3.5 register only an image-text-to-text class
-        model = AutoModelForImageTextToText.from_pretrained(config.model_id, **options)
+        return AutoModelForImageTextToText.from_pretrained(model_id, **options)
+
+
+def load_processor(model_id: str) -> tuple[Any, Any]:
+    """The processor (it owns the chat template) and its tokenizer; text-only checkpoints return the tokenizer twice."""
+    processor = AutoProcessor.from_pretrained(model_id)
+    tokenizer = getattr(processor, "tokenizer", processor)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    return processor, tokenizer
+
+
+def load_model(config: ModelConfig) -> Any:
+    model = load_base_model(config.model_id, dtype="auto", device_map="auto",
+                            quantization_config=quantisation_config(config.quantisation))
     if config.adapter_id is not None:
         from peft import PeftModel
 
@@ -56,11 +70,8 @@ class ChatModel:
 
     def __init__(self, config: ModelConfig) -> None:
         self.config = config
-        self.processor = AutoProcessor.from_pretrained(config.model_id)
-        self.tokenizer = getattr(self.processor, "tokenizer", self.processor)
+        self.processor, self.tokenizer = load_processor(config.model_id)
         self.tokenizer.padding_side = "left"
-        if self.tokenizer.pad_token is None:
-            self.tokenizer.pad_token = self.tokenizer.eos_token
         self.model = load_model(config)
 
     def answer_chats(self, conversations: Sequence[Sequence[Message]]) -> list[RawAnswer]:
@@ -71,14 +82,7 @@ class ChatModel:
         return self._generate(prompts, add_special_tokens=True)
 
     def render(self, conversation: Sequence[Message]) -> str:
-        """Chat template text; the system prompt is folded into the user turn for templates without a system role."""
-        options = {"tokenize": False, "add_generation_prompt": True, "enable_thinking": False}
-        try:
-            return str(self.processor.apply_chat_template(list(conversation), **options))
-        except Exception:  # jinja raises a TemplateError for an unsupported system role
-            system = " ".join(message["content"] for message in conversation if message["role"] == "system")
-            user = "\n\n".join(message["content"] for message in conversation if message["role"] != "system")
-            return str(self.processor.apply_chat_template([{"role": "user", "content": f"{system}\n\n{user}"}], **options))
+        return render_chat(self.processor, conversation)
 
     def release(self) -> None:
         """Frees GPU memory so that the next model fits."""

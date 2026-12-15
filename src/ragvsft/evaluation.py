@@ -143,16 +143,6 @@ def evaluate(answerer: Answerer, questions: Sequence[Question], model: str,
     return EvaluationRun(answerer.setting, model, scored, time.perf_counter() - started, dict(parameters or {}))
 
 
-def load_result_rows(output_dir: Path) -> list[dict[str, Any]]:
-    """One flat row per (setting, model, book) from every saved summary.json, ready for a DataFrame."""
-    rows = []
-    for summary_path in sorted(output_dir.glob("*/*/summary.json")):
-        summary = json.loads(summary_path.read_text(encoding="utf-8"))
-        for book, metrics in summary["results"].items():
-            rows.append({"setting": summary["setting"], "model": summary["model"], "book": book, **metrics})
-    return rows
-
-
 def format_summary(summary: Mapping[str, MetricSummary]) -> str:
     header = f"{'book':<14}{'n':>5}" + "".join(f"{metric:>10}" for metric in METRICS)
     lines = [header]

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Book trivia benchmark comparing a bare LLM, RAG and fine-tuning"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy"]  # retrieval.chunk_words, shared by RAG and fine-tuning
 
 [project.optional-dependencies]
 gpu = [
@@ -18,9 +18,8 @@ gpu = [
     "bitsandbytes",
     "peft",
     "sentence-transformers",
-    "numpy",
 ]
-dev = ["pytest", "mypy", "numpy"]
+dev = ["pytest", "mypy"]
 
 [project.scripts]
 ragvsft = "ragvsft.cli:main"
@@ -36,6 +35,7 @@ mypy_path = "src"
 [[tool.mypy.overrides]]
 module = ["torch.*", "transformers.*", "peft.*", "sentence_transformers.*"]
 ignore_missing_imports = true
+follow_imports = "skip"  # same result with and without the `gpu` extra installed
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
